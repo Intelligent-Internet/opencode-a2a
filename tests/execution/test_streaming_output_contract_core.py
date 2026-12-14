@@ -1,5 +1,6 @@
 import asyncio
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 from a2a.server.agent_execution import RequestContext
@@ -12,6 +13,7 @@ from a2a.types import (
     SendMessageRequest,
     Task,
     TaskState,
+    TaskStatus,
     TaskStatusUpdateEvent,
 )
 
@@ -20,10 +22,18 @@ from opencode_a2a.execution.stream_events import _extract_token_usage, _extract_
 from opencode_a2a.execution.stream_state import _StreamOutputState
 from opencode_a2a.server.context_helpers import normalize_server_call_context
 from opencode_a2a.task_states import TERMINAL_TASK_STATES
+from opencode_a2a.upstream.contracts import (
+    ExecutionOutcome,
+    ExecutionState,
+    PromptReceipt,
+    PromptSubmission,
+    SessionRef,
+)
 from tests.support.helpers import (
     DummyEventQueue,
     make_request_context,
     make_request_context_with_parts,
+    persisted_task,
 )
 from tests.support.streaming_output import (
     DummyStreamingClient,
@@ -43,6 +53,125 @@ def _is_terminal_status_event(event: TaskStatusUpdateEvent) -> bool:
         event.status.state in TERMINAL_TASK_STATES
         or event.status.state == TaskState.TASK_STATE_AUTH_REQUIRED
     )
+
+
+@pytest.mark.asyncio
+async def test_receipt_only_prompt_submission_fails_without_resending() -> None:
+    client = DummyStreamingClient(stream_events_payload=[], response_text="")
+    submit_prompt = AsyncMock(
+        return_value=PromptSubmission(
+            receipt=PromptReceipt(session=SessionRef("ses-1")),
+            outcome=None,
+        )
+    )
+    send_message = AsyncMock()
+    client.submit_prompt = submit_prompt
+    client.send_message = send_message
+    executor = OpencodeAgentExecutor(client, streaming_enabled=False)
+    queue = DummyEventQueue()
+
+    await executor.execute(
+        make_request_context(
+            task_id="task-receipt-only",
+            context_id="ctx-receipt-only",
+            text="hello",
+        ),
+        queue,
+    )
+
+    task = persisted_task(queue.events)
+    assert submit_prompt.await_count == 1
+    send_message.assert_not_awaited()
+    assert task is not None and task.status.state == TaskState.TASK_STATE_FAILED
+    assert "asynchronous observation is not supported" in task.status.message.parts[0].text
+
+
+@pytest.mark.parametrize(
+    ("execution_state", "task_state"),
+    [
+        (ExecutionState.FAILED, TaskState.TASK_STATE_FAILED),
+        (ExecutionState.CANCELLED, TaskState.TASK_STATE_CANCELED),
+        (ExecutionState.AUTH_REQUIRED, TaskState.TASK_STATE_AUTH_REQUIRED),
+    ],
+)
+@pytest.mark.asyncio
+async def test_non_completed_outcome_without_error_metadata_is_terminal_before_tools(
+    monkeypatch,
+    execution_state: ExecutionState,
+    task_state: TaskState,
+) -> None:
+    from opencode_a2a.execution import coordinator
+
+    tool_calls: list[dict] = []
+
+    async def record_tool_call(raw_response: dict, *, a2a_client_manager) -> None:
+        del a2a_client_manager
+        tool_calls.append(raw_response)
+
+    monkeypatch.setattr(coordinator, "maybe_handle_tools", record_tool_call)
+    client = DummyStreamingClient(stream_events_payload=[], response_text="unexpected success")
+    client.submit_prompt = AsyncMock(
+        return_value=PromptSubmission(
+            receipt=PromptReceipt(session=SessionRef("ses-1")),
+            outcome=ExecutionOutcome(
+                session=SessionRef("ses-1"),
+                state=execution_state,
+                output="unexpected success",
+                response={
+                    "parts": [
+                        {
+                            "type": "tool",
+                            "tool": "a2a_call",
+                            "callID": "call-1",
+                            "state": {"status": "calling"},
+                        }
+                    ]
+                },
+            ),
+        )
+    )
+    executor = OpencodeAgentExecutor(client, streaming_enabled=False)
+    queue = DummyEventQueue()
+
+    await executor.execute(
+        make_request_context(
+            task_id=f"task-outcome-{execution_state.value}",
+            context_id="ctx-outcome",
+            text="hello",
+        ),
+        queue,
+    )
+
+    task = persisted_task(queue.events)
+    assert task is not None and task.status.state == task_state
+    assert task.status.message.parts[0].text == "OpenCode execution did not complete."
+    assert tool_calls == []
+
+
+@pytest.mark.asyncio
+async def test_invalid_prompt_submission_fails_without_legacy_resend() -> None:
+    client = DummyStreamingClient(stream_events_payload=[], response_text="unused")
+    submit_prompt = AsyncMock(return_value=object())
+    send_message = AsyncMock()
+    client.submit_prompt = submit_prompt
+    client.send_message = send_message
+    executor = OpencodeAgentExecutor(client, streaming_enabled=False)
+    queue = DummyEventQueue()
+
+    await executor.execute(
+        make_request_context(
+            task_id="task-invalid-submission",
+            context_id="ctx-invalid-submission",
+            text="hello",
+        ),
+        queue,
+    )
+
+    task = persisted_task(queue.events)
+    assert submit_prompt.await_count == 1
+    send_message.assert_not_awaited()
+    assert task is not None and task.status.state == TaskState.TASK_STATE_FAILED
+    assert "submit_prompt must return PromptSubmission" in task.status.message.parts[0].text
 
 
 @pytest.mark.asyncio
@@ -970,12 +1099,33 @@ async def test_non_streaming_response_task_state_is_completed() -> None:
         queue,
     )
 
-    tasks = [event for event in queue.events if isinstance(event, Task)]
-    assert tasks
-    task = tasks[-1]
+    task = persisted_task(queue.events)
+    assert task is not None
     assert task.status.state == TaskState.TASK_STATE_COMPLETED
     assert task.status.message.parts[0].text == "Completed."
     assert task.artifacts[0].parts[0].text == "answer"
+
+
+@pytest.mark.asyncio
+async def test_resumed_task_reuses_the_stored_row_without_a_new_snapshot() -> None:
+    client = DummyStreamingClient(
+        stream_events_payload=[],
+        response_text="answer",
+    )
+    executor = OpencodeAgentExecutor(client, streaming_enabled=True)
+    queue = DummyEventQueue()
+    context = make_request_context(task_id="task-resume", context_id="ctx-resume", text="hello")
+    context.current_task = Task(
+        id="task-resume",
+        context_id="ctx-resume",
+        status=TaskStatus(state=TaskState.TASK_STATE_INPUT_REQUIRED),
+    )
+
+    await executor.execute(context, queue)
+
+    assert not any(isinstance(event, Task) for event in queue.events)
+    assert isinstance(queue.events[-1], TaskStatusUpdateEvent)
+    assert queue.events[-1].status.state == TaskState.TASK_STATE_COMPLETED
 
 
 @pytest.mark.asyncio
@@ -1005,5 +1155,5 @@ async def test_non_streaming_return_immediately_emits_initial_working_task() -> 
 
     assert isinstance(queue.events[0], Task)
     assert queue.events[0].status.state == TaskState.TASK_STATE_WORKING
-    tasks = [event for event in queue.events if isinstance(event, Task)]
-    assert tasks[-1].status.state == TaskState.TASK_STATE_COMPLETED
+    task = persisted_task(queue.events)
+    assert task is not None and task.status.state == TaskState.TASK_STATE_COMPLETED

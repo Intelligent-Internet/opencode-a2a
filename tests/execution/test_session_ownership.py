@@ -19,6 +19,7 @@ from opencode_a2a.server.state_store import (
 from tests.support.helpers import (
     configure_mock_client_runtime,
     make_request_context_mock,
+    persisted_task,
 )
 from tests.support.settings import make_settings
 
@@ -26,6 +27,7 @@ from tests.support.settings import make_settings
 @pytest.fixture
 def mock_client():
     client = AsyncMock(spec=OpencodeUpstreamClient)
+    del client.submit_prompt
     # Define sessions to return
     sessions = ["session-1", "session-2", "session-3"]
     current_idx = 0
@@ -137,25 +139,17 @@ async def test_session_hijack_prevention(mock_client):
     await executor.execute(context2, event_queue)
 
     # Verify error emission
-    # Note: we check call_args_list to find the Task
-    from a2a.types import Task
-
-    found_error_task = False
-    for call in event_queue.enqueue_event.call_args_list:
-        event = call[0][0]
-        if isinstance(event, Task) and event.status.state == TaskState.TASK_STATE_FAILED:
-            # Handle a2a types where parts contain root models
-            part = event.status.message.parts[0]
-            text = getattr(part, "text", None) or getattr(getattr(part, "root", None), "text", "")
-            if "not owned by you" in text:
-                found_error_task = True
-                break
-    assert found_error_task
+    task = persisted_task([call[0][0] for call in event_queue.enqueue_event.call_args_list])
+    assert task is not None and task.status.state == TaskState.TASK_STATE_FAILED
+    part = task.status.message.parts[0]
+    text = getattr(part, "text", None) or getattr(getattr(part, "root", None), "text", "")
+    assert "not owned by you" in text
 
 
 @pytest.mark.asyncio
 async def test_concurrent_session_create_isolated_by_identity():
     client = AsyncMock(spec=OpencodeUpstreamClient)
+    del client.submit_prompt
     created = 0
 
     async def create_session(title=None, directory=None):
@@ -284,6 +278,7 @@ def test_owner_cache_evicts_earliest_expiring_entry_on_overflow():
 @pytest.mark.asyncio
 async def test_preferred_session_claim_is_released_on_upstream_failure():
     client = AsyncMock(spec=OpencodeUpstreamClient)
+    del client.submit_prompt
 
     async def send_message(
         session_id,
@@ -323,6 +318,7 @@ async def test_preferred_session_claim_is_released_on_upstream_failure():
 @pytest.mark.asyncio
 async def test_preferred_session_claim_is_released_on_upstream_cancellation():
     client = AsyncMock(spec=OpencodeUpstreamClient)
+    del client.submit_prompt
 
     async def send_message(
         _session_id,

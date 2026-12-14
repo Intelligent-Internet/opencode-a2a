@@ -1,0 +1,136 @@
+=== upstream: http://127.0.0.1:4097 ===
+=== host: pop-os ===
+gateway up; card: 200
+
+=== 1. plain text task ===
+{"jsonrpc":"2.0","id":"6c3c2e49568a47af86e16fcec26f0866","result":{"task":{"id":"983ad70e-ca23-4e5b-9d4d-e27b3ef8d034","contextId":"probe-1","status":{"state":"TASK_STATE_COMPLETED","message":{"messageId":"msg_1c6632f5a0019JcxAgvi2HgZ2o","contextId":"probe-1","taskId":"983ad70e-ca23-4e5b-9d4d-e27b3ef8d034","role":"ROLE_AGENT","parts":[{"text":"Completed."}]}},"artifacts":[{"artifactId":"b5ea994b-b622-4646-b491-6d293eae1032","name":"response","parts":[{"text":"PROBE-OK-1234"}]}],"history":[{"messageId":"msg-9f730356c4e14041aad65a18f3bc4f20","contextId":"probe-1","taskId":"983ad70e-ca23-4e5b-9d4d-e27b3ef8d034","role":"ROLE_USER","parts":[{"text":"Reply with exactly: PROBE-OK-1234"}]}]}}}
+state: TASK_STATE_COMPLETED
+
+=== 2. shell tool: run hostname and read a nonce file ===
+{"jsonrpc":"2.0","id":"086f7621f49b48d8ad8ccf203fd632f2","result":{"task":{"id":"8b7ca4e1-451e-4248-a9fe-1d242406de6e","contextId":"probe-2","status":{"state":"TASK_STATE_COMPLETED","message":{"messageId":"msg_1c6634362001DwIxPOt6SvNPNt","contextId":"probe-2","taskId":"8b7ca4e1-451e-4248-a9fe-1d242406de6e","role":"ROLE_AGENT","parts":[{"text":"Completed."}]}},"artifacts":[{"artifactId":"ec0ca463-afd8-437d-ad10-f436426e936c","name":"response","parts":[{"text":"```\npop-os\nnonce-b51857acb3ae02a6\n```\n\nSkipped nothing; ran both directly."}]}],"history":[{"messageId":"msg-01140660725d45da97aaed7df9903b01","contextId":"probe-2","taskId":"8b7ca4e1-451e-4248-a9fe-1d242406de6e","role":"ROLE_USER","parts":[{"text":"Run the shell command `hostname` then `cat /tmp/opencode/probe/nonce.txt`, and reply with both outputs."}]}]}}}
+state: TASK_STATE_COMPLETED
+
+=== 3. two sequential contexts ===
+context probe-3a: {"jsonrpc":"2.0","id":"b50bbaa130974d93b226f08b920bbf11","result":{"task":{"id":"8fb24119-460b-4bb6-a4ab-508b641c530a","contextId":"probe-3a","status":{"state":"TASK_STATE_COMPLETED","message":{"messageId":"msg_1c66349d3001ITLYqhehJS1nTg","contextId":"probe-3a","taskId":"8fb24119-460b-4bb6-a4ab-508b641c530a","role":"ROLE_AGENT","parts":[{"text":"Completed."}]}},"artifacts":[{"artifactId":"ffa790ad-129b-479f-9f6e-424969c517c2","name":"response","parts":[{"text":"ALPHA-777"}]}],"history":[{"messageId":"msg-3b3b1e8f770d470bb327ed290ea42cb5","contextId":"probe-3a","taskId":"8fb24119-460b-4bb6-a4ab-508b641c530a","role":"ROLE_USER","parts":[{"text":"Reply with exactly: ALPHA-777"}]}]}}}
+context probe-3b: {"jsonrpc":"2.0","id":"017203ebf1764a15abacce577a0e89d2","result":{"task":{"id":"77d08de2-85c6-41cf-9916-5a66887fc693","contextId":"probe-3b","status":{"state":"TASK_STATE_COMPLETED","message":{"messageId":"msg_1c6634fbb001leFyunr2GVqPZe","contextId":"probe-3b","taskId":"77d08de2-85c6-41cf-9916-5a66887fc693","role":"ROLE_AGENT","parts":[{"text":"Completed."}]}},"artifacts":[{"artifactId":"ed20377b-8708-4999-9ffa-f2d067d3dcf3","name":"response","parts":[{"text":"BETA-888"}]}],"history":[{"messageId":"msg-c2b162f3d03c446ca85706b92ce373cd","contextId":"probe-3b","taskId":"77d08de2-85c6-41cf-9916-5a66887fc693","role":"ROLE_USER","parts":[{"text":"Reply with exactly: BETA-888"}]}]}}}
+
+=== 4. gateway restart ===
+upstream sessions before restart:
+ses_e399cb0e8ffeX7tE43COCTNYiZ
+ses_e399cb6ccffeqhxlc39zKHoqYQ
+ses_e399cc2b3ffeLVY7dFK7Es5L4Z
+ses_e399cd492ffe2G4wjMZehDxnd0
+ses_e399df58effeA4VOLd3aYaRsjm
+ses_e399e83f6ffeCYOLaifQsJ7BVW
+ses_e399eaebaffeywM46e54W0UDMm
+ses_e399ef16effepWfgTUlYhe6jb3
+ses_e399fb4d9ffeNX47MxF1FehbbZ
+ses_e39a01058ffeRP0gO7JkDTuhBU
+ses_e39a03c2dffetQdDDsT4HZnidi
+ses_e39a04b31ffeWCfqP25sOPxBJ9
+ses_e39a0c728ffeN8k8cJzeS5u3O5
+ses_e39a37e49ffeefc9RBNJm25wFx
+ses_e39a39009ffeu53Xp5lnJ5VIkq
+ses_e39a39d26ffe6Gn00Y59QbHl6t
+ses_e39a3bbffffe3zDiFq7yEXguZV
+ses_e39a3cc6ffferS9w7wJtm2jZYF
+ses_e39a47ecbffeodQCmVJ5tedJU1
+ses_e39a49378ffenmVSbwU7aG0gA3
+ses_e39a4b7e5ffeHiX9nrGuaKTmAj
+ses_e39a4c881ffeCgh34TCGpaGNRY
+ses_e39a4e95dffeNCK4v3fViu4mrr
+ses_e39a66d2cffeXzSaZrTPsruAAV
+ses_e39abf5d4ffdTUi4y0armuYu9P
+ses_e39cc4ef7ffeJu0ya6iN12FJxT
+ses_e39d83b56ffdXPsPU8h99Alpx3
+ses_e3a31e9c6ffeadBwMqlLnNyWv5
+ses_e3a31e9c8ffelJ5rswD6yZdgye
+ses_e3a320ad6ffdNfSmv2eQASj5lC
+ses_e3a433e84ffeGzcSB5uwmhpKHY
+ses_e3a66a8a4ffes2R8kX0FbWnY72
+ses_e3a672839ffeC7hkb749LZCFF2
+ses_e3aa2a69affeZCFWzIAzvC4MIZ
+ses_e3aa37adfffdfoKXLaQuAYGoMF
+ses_e3afcaa72ffdfIZLI5ojd6K1zD
+ses_e3b5420c0ffdQewZ0IF0OeeJNG
+ses_e3b8b2ba8ffdxA8gPmq3rBnfR8
+ses_e3d6fe1daffeHkrS4jvqvZoJMf
+ses_e3d70d81dffeL9Ju9eoUqKWmh3
+ses_e3e2cf739ffeprehQZ2YvFqeGi
+ses_e3e2d7436ffeQ1bge9jAcqwoC8
+ses_e3e2dbe02ffefYrrzeaWjZ4pyt
+ses_e3e2ea4d4ffefjygGODvWmnGYW
+ses_e3e2ed392ffefmQAMUQXe4E8k0
+ses_e3e2f4656ffelHYtLV05J2B1f6
+ses_e3e5989b6ffddF3O5R97igfLem
+ses_e3e635955ffexpZZpGJNEi7OBt
+ses_e3efde0e7ffeW9j9X37QGwBZQw
+ses_e77cf5147ffd1XbrxNHpeN4UTP
+new context after restart: {"jsonrpc":"2.0","id":"5c832b3cfaf740c29fdfbecc0a49dc5e","result":{"task":{"id":"14ebbf27-e39c-48b7-9099-c768ee9377b9","contextId":"probe-4a","status":{"state":"TASK_STATE_COMPLETED","message":{"messageId":"msg_1c6636c3f001psRBA869KluXXy","contextId":"probe-4a","taskId":"14ebbf27-e39c-48b7-9099-c768ee9377b9","role":"ROLE_AGENT","parts":[{"text":"Completed."}]}},"artifacts":[{"artifactId":"fe16ed3a-3737-4866-bb38-db0a3a0f2794","name":"response","parts":[{"text":"GAMMA-999"}]}],"history":[{"messageId":"msg-d0e18d8292474b608174e556486f0d79","contextId":"probe-4a","taskId":"14ebbf27-e39c-48b7-9099-c768ee9377b9","role":"ROLE_USER","parts":[{"text":"Reply with exactly: GAMMA-999"}]}]}}}
+state: TASK_STATE_COMPLETED
+old context probe-3a after restart: {"jsonrpc":"2.0","id":"d2078a84a7294e4497c417a4d1137b6f","result":{"task":{"id":"c9b229cd-de93-4623-b5a1-30b17f6fc24b","contextId":"probe-3a","status":{"state":"TASK_STATE_FAILED","message":{"messageId":"ed31409b-923d-4e7a-ac35-27329e67a9ad","contextId":"probe-3a","taskId":"c9b229cd-de93-4623-b5a1-30b17f6fc24b","role":"ROLE_AGENT","parts":[{"text":"OpenCode error: V2 execution requires a gateway-created session"}]}},"history":[{"messageId":"ed31409b-923d-4e7a-ac35-27329e67a9ad","contextId":"probe-3a","taskId":"c9b229cd-de93-4623-b5a1-30b17f6fc24b","role":"ROLE_AGENT","parts":[{"text":"OpenCode error: V2 execution requires a gateway-created session"}]}]}}}
+state: TASK_STATE_FAILED
+upstream sessions after restart:
+ses_e399c947bffeKdM0J50H2vu6tx
+ses_e399cb0e8ffeX7tE43COCTNYiZ
+ses_e399cb6ccffeqhxlc39zKHoqYQ
+ses_e399cc2b3ffeLVY7dFK7Es5L4Z
+ses_e399cd492ffe2G4wjMZehDxnd0
+ses_e399df58effeA4VOLd3aYaRsjm
+ses_e399e83f6ffeCYOLaifQsJ7BVW
+ses_e399eaebaffeywM46e54W0UDMm
+ses_e399ef16effepWfgTUlYhe6jb3
+ses_e399fb4d9ffeNX47MxF1FehbbZ
+ses_e39a01058ffeRP0gO7JkDTuhBU
+ses_e39a03c2dffetQdDDsT4HZnidi
+ses_e39a04b31ffeWCfqP25sOPxBJ9
+ses_e39a0c728ffeN8k8cJzeS5u3O5
+ses_e39a37e49ffeefc9RBNJm25wFx
+ses_e39a39009ffeu53Xp5lnJ5VIkq
+ses_e39a39d26ffe6Gn00Y59QbHl6t
+ses_e39a3bbffffe3zDiFq7yEXguZV
+ses_e39a3cc6ffferS9w7wJtm2jZYF
+ses_e39a47ecbffeodQCmVJ5tedJU1
+ses_e39a49378ffenmVSbwU7aG0gA3
+ses_e39a4b7e5ffeHiX9nrGuaKTmAj
+ses_e39a4c881ffeCgh34TCGpaGNRY
+ses_e39a4e95dffeNCK4v3fViu4mrr
+ses_e39a66d2cffeXzSaZrTPsruAAV
+ses_e39abf5d4ffdTUi4y0armuYu9P
+ses_e39cc4ef7ffeJu0ya6iN12FJxT
+ses_e39d83b56ffdXPsPU8h99Alpx3
+ses_e3a31e9c6ffeadBwMqlLnNyWv5
+ses_e3a31e9c8ffelJ5rswD6yZdgye
+ses_e3a320ad6ffdNfSmv2eQASj5lC
+ses_e3a433e84ffeGzcSB5uwmhpKHY
+ses_e3a66a8a4ffes2R8kX0FbWnY72
+ses_e3a672839ffeC7hkb749LZCFF2
+ses_e3aa2a69affeZCFWzIAzvC4MIZ
+ses_e3aa37adfffdfoKXLaQuAYGoMF
+ses_e3afcaa72ffdfIZLI5ojd6K1zD
+ses_e3b5420c0ffdQewZ0IF0OeeJNG
+ses_e3b8b2ba8ffdxA8gPmq3rBnfR8
+ses_e3d6fe1daffeHkrS4jvqvZoJMf
+ses_e3d70d81dffeL9Ju9eoUqKWmh3
+ses_e3e2cf739ffeprehQZ2YvFqeGi
+ses_e3e2d7436ffeQ1bge9jAcqwoC8
+ses_e3e2dbe02ffefYrrzeaWjZ4pyt
+ses_e3e2ea4d4ffefjygGODvWmnGYW
+ses_e3e2ed392ffefmQAMUQXe4E8k0
+ses_e3e2f4656ffelHYtLV05J2B1f6
+ses_e3e5989b6ffddF3O5R97igfLem
+ses_e3efde0e7ffeW9j9X37QGwBZQw
+ses_e77cf5147ffd1XbrxNHpeN4UTP
+PASS 1 completed with PROBE-OK-1234
+PASS 1 state completed
+PASS 2 hostname in reply
+PASS 2 nonce in reply
+PASS 3 context a answered
+PASS 3 context a has no b text
+PASS 3 context b answered
+PASS 3 context b has no a text
+PASS 4 new task after restart
+PASS 4 old context not adopted
+
+=== PROBE PASSED ===
+report: /tmp/opencode/probe/report.txt

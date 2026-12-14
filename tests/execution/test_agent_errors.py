@@ -19,6 +19,7 @@ from tests.support.helpers import (
     configure_mock_client_runtime,
     make_request_context,
     make_request_context_mock,
+    persisted_task,
 )
 
 
@@ -160,6 +161,7 @@ async def test_execute_http_error_maps_to_task_error_type_and_state(
     exc = httpx.HTTPStatusError("upstream error", request=request, response=response)
 
     client = AsyncMock()
+    del client.submit_prompt
 
     async def create_session(title: str | None = None, *, directory: str | None = None) -> str:
         del title, directory
@@ -180,12 +182,7 @@ async def test_execute_http_error_maps_to_task_error_type_and_state(
 
     await executor.execute(context, event_queue)
 
-    event = None
-    for call in event_queue.enqueue_event.call_args_list:
-        payload = call.args[0]
-        if isinstance(payload, Task):
-            event = payload
-            break
+    event = persisted_task([call.args[0] for call in event_queue.enqueue_event.call_args_list])
     assert event is not None
     assert event.status.state == expected_state
     metadata = _metadata_dict(event.metadata)
@@ -204,6 +201,7 @@ async def test_streaming_execute_http_error_emits_status_update_with_metadata(ca
     exc = httpx.HTTPStatusError("upstream error", request=request, response=response)
 
     client = AsyncMock()
+    del client.submit_prompt
 
     async def create_session(title: str | None = None, *, directory: str | None = None) -> str:
         del title, directory
@@ -260,6 +258,7 @@ async def test_streaming_execute_upstream_backpressure_emits_status_update_with_
     caplog,
 ) -> None:
     client = AsyncMock()
+    del client.submit_prompt
 
     async def create_session(title: str | None = None, *, directory: str | None = None) -> str:
         del title, directory
@@ -318,6 +317,7 @@ async def test_streaming_execute_upstream_backpressure_emits_status_update_with_
 @pytest.mark.asyncio
 async def test_execute_upstream_payload_error_maps_to_task_error_type() -> None:
     client = AsyncMock()
+    del client.submit_prompt
 
     async def create_session(title: str | None = None, *, directory: str | None = None) -> str:
         del title, directory
@@ -343,12 +343,7 @@ async def test_execute_upstream_payload_error_maps_to_task_error_type() -> None:
 
     await executor.execute(context, event_queue)
 
-    event = None
-    for call in event_queue.enqueue_event.call_args_list:
-        payload = call.args[0]
-        if isinstance(payload, Task):
-            event = payload
-            break
+    event = persisted_task([call.args[0] for call in event_queue.enqueue_event.call_args_list])
 
     assert event is not None
     assert event.status.state == TaskState.TASK_STATE_FAILED
@@ -360,6 +355,7 @@ async def test_execute_upstream_payload_error_maps_to_task_error_type() -> None:
 @pytest.mark.asyncio
 async def test_execute_upstream_backpressure_maps_to_task_error_type() -> None:
     client = AsyncMock()
+    del client.submit_prompt
 
     async def create_session(title: str | None = None, *, directory: str | None = None) -> str:
         del title, directory
@@ -386,12 +382,7 @@ async def test_execute_upstream_backpressure_maps_to_task_error_type() -> None:
 
     await executor.execute(context, event_queue)
 
-    event = None
-    for call in event_queue.enqueue_event.call_args_list:
-        payload = call.args[0]
-        if isinstance(payload, Task):
-            event = payload
-            break
+    event = persisted_task([call.args[0] for call in event_queue.enqueue_event.call_args_list])
 
     assert event is not None
     assert event.status.state == TaskState.TASK_STATE_FAILED
@@ -403,6 +394,7 @@ async def test_execute_upstream_backpressure_maps_to_task_error_type() -> None:
 @pytest.mark.asyncio
 async def test_execute_response_info_error_maps_to_task_failed_state() -> None:
     client = AsyncMock()
+    del client.submit_prompt
 
     async def create_session(title: str | None = None, *, directory: str | None = None) -> str:
         del title, directory
@@ -443,12 +435,7 @@ async def test_execute_response_info_error_maps_to_task_failed_state() -> None:
 
     await executor.execute(context, event_queue)
 
-    event = None
-    for call in event_queue.enqueue_event.call_args_list:
-        payload = call.args[0]
-        if isinstance(payload, Task):
-            event = payload
-            break
+    event = persisted_task([call.args[0] for call in event_queue.enqueue_event.call_args_list])
 
     assert event is not None
     assert event.status.state == TaskState.TASK_STATE_FAILED
@@ -463,6 +450,7 @@ async def test_streaming_execute_response_info_error_emits_failed_status_and_err
     None
 ):
     client = AsyncMock()
+    del client.submit_prompt
 
     async def create_session(title: str | None = None, *, directory: str | None = None) -> str:
         del title, directory
@@ -532,6 +520,7 @@ async def test_streaming_execute_response_info_error_emits_failed_status_and_err
 @pytest.mark.asyncio
 async def test_streaming_execute_session_error_emits_failed_status() -> None:
     client = AsyncMock()
+    del client.submit_prompt
 
     async def create_session(title: str | None = None, *, directory: str | None = None) -> str:
         del title, directory
@@ -606,6 +595,7 @@ async def test_streaming_execute_session_error_emits_failed_status() -> None:
 @pytest.mark.asyncio
 async def test_streaming_execute_message_updated_info_error_emits_failed_status() -> None:
     client = AsyncMock()
+    del client.submit_prompt
 
     async def create_session(title: str | None = None, *, directory: str | None = None) -> str:
         del title, directory
