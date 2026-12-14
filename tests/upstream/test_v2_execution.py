@@ -9,8 +9,8 @@ import pytest
 
 from opencode_a2a.upstream.contracts import ExecutionState
 from opencode_a2a.upstream.v2 import V2UpstreamAdapter
-from opencode_a2a.upstream.v2_events import V2EventHub, V2ExecutionUncertainError
-from opencode_a2a.upstream.v2_execution import V2ExecutionEngine
+from opencode_a2a.upstream.v2_events import NativeEvent, V2EventHub, V2ExecutionUncertainError
+from opencode_a2a.upstream.v2_execution import V2ExecutionEngine, _benign_leftover
 from tests.support.settings import make_settings
 
 
@@ -376,3 +376,21 @@ async def test_bounded_queues_frames_and_readiness_fail_closed(
             assert server.client._stream_budget._inflight == 0
     finally:
         await server.close()
+
+
+@pytest.mark.parametrize(
+    ("kind", "session", "benign"),
+    [
+        ("rpc.atuin-mod.changed", "ses_one", True),
+        ("session.idle", "ses_one", True),
+        ("session.created", "ses_one", True),
+        ("rpc.atuin-mod.changed", "ses_two", False),
+        ("session.text.delta", "ses_one", False),
+        ("session.execution.succeeded", "ses_one", False),
+    ],
+)
+def test_leftover_after_terminal_only_tolerates_side_channel_noise(
+    kind: str, session: str, benign: bool
+) -> None:
+    event = NativeEvent("evt_1", kind, {"sessionID": "ses_one"})
+    assert _benign_leftover(event, session) is benign

@@ -44,6 +44,23 @@ _TERMINALS = {
     "session.execution.interrupted": ExecutionState.CANCELLED,
 }
 
+# opencode emits session.idle after a run, after the terminal this engine consumed.
+# That leftover belongs to the same session: it is not a second writer, so a resumed
+# context must drain it instead of failing admission.
+_BENIGN_LEFTOVER = {"session.created", "session.idle"}
+
+
+def _benign_leftover(event: NativeEvent, session: str) -> bool:
+    """Noise to drain, never evidence of a second writer.
+
+    An opencode plugin may publish side-channel RPC events (Atuin publishes
+    rpc.atuin-mod.changed) that carry the session id and change no execution.
+    """
+    if event.data.get("sessionID") != session:
+        return False
+    return event.type in _BENIGN_LEFTOVER or event.type.startswith("rpc.")
+
+
 _REFUSAL = "V2 execution requires a gateway-created session"
 
 V2StreamUpdate = dict[str, object] | ExecutionUpdate
@@ -447,6 +464,8 @@ class V2ExecutionEngine:
                     state.subscription.check()
                     while not state.subscription.queue.empty():
                         baseline = state.subscription.queue.get_nowait()
+                        if _benign_leftover(baseline, session):
+                            continue
                         if (
                             baseline.type != "session.created"
                             or baseline.data.get("sessionID") != session
@@ -479,10 +498,12 @@ class V2ExecutionEngine:
                         self._observe(session, state, record, event)
                     submission = await self._settle(session, state, record)
                     state.subscription.check()
-                    if not state.subscription.queue.empty():
-                        raise V2ExecutionUncertainError(
-                            "Session changed after its observed terminal"
-                        )
+                    while not state.subscription.queue.empty():
+                        leftover = state.subscription.queue.get_nowait()
+                        if not _benign_leftover(leftover, session):
+                            raise V2ExecutionUncertainError(
+                                "Session changed after its observed terminal"
+                            )
                     if (
                         submission.outcome is not None
                         and submission.outcome.state == ExecutionState.COMPLETED
